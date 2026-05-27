@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Career Engine v5.0</title>
+    <!-- Core External Compilation Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --panel-bg: #ffffff;
+            --border: #cbd5e1;
+            --text-main: #334155;
+            
+            --theme-primary: #1e3a8a;
+            --theme-accent: #2563eb;
+            --theme-font: system-ui, -apple-system, sans-serif;
+            --theme-border-style: solid;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+        body { background: var(--bg-color); display: flex; height: 100vh; overflow: hidden; color: var(--text-main); position: relative; }
+
+        /* UI Panel Blueprints */
+        .editor-panel { width: 45%; background: var(--panel-bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 10; }
+        .preview-panel { width: 55%; padding: 2rem; overflow-y: auto; display: flex; flex-direction: column; align-items: center; background: #cbd5e1; transition: transform 0.3s ease; }
+        
+        .header { padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: #fff; }
+        .header h1 { font-size: 1.25rem; color: #0f172a; }
+        
+        .action-cluster { display: flex; gap: 0.5rem; }
+
+        /* Document Mode Switcher */
+        .mode-container { display: flex; padding: 0 1.5rem; margin-top: 1rem; gap: 0.5rem; }
+        .mode-btn { flex: 1; padding: 0.75rem; border: 1px solid var(--border); background: #f8fafc; cursor: pointer; font-weight: bold; font-size: 0.9rem; border-radius: 0.375rem; text-align: center; transition: all 0.2s; }
+        .mode-btn.active { background: #1e3a8a; color: white; border-color: #1e3a8a; }
+
+        /* Custom Interactive Buttons */
+        .btn { padding: 0.6rem 1.2rem; border-radius: 0.375rem; cursor: pointer; font-weight: 600; border: none; font-size: 0.85rem; transition: background 0.2s, color 0.2s; }
+        .btn-download { background: #2563eb; color: white; }
+        .btn-download:hover { background: #1d4ed8; }
+        .btn-secondary { background: #f1f5f9; color: #475569; border: 1px solid var(--border); }
+        .btn-secondary:hover { background: #e2e8f0; }
+        .btn-add { background: #f0fdf4; color: #16a34a; margin-top: 0.5rem; width: 100%; border: 1px dashed #bbf7d0; }
+        .btn-add:hover { background: #dcfce7; }
+        .btn-delete { background: #fef2f2; color: #dc2626; padding: 0.35rem 0.6rem; font-size: 0.75rem; margin-top: 0.5rem; display: inline-block; }
+
+        /* Save Status Indicator */
+        .save-status {
+            display: inline-block;
+            font-size: 0.75rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 0.25rem;
+            margin-left: 1rem;
+            font-weight: 600;
+        }
+        .save-status.saving {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .save-status.saved {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .form-container { padding: 1.5rem; overflow-y: auto; flex-grow: 1; }
+        .view-section { display: none; }
+        .view-section.active { display: block; }
+
+        .section-box { background: #f8fafc; padding: 1.25rem; border-radius: 0.5rem; margin-bottom: 1.5rem; border: 1px solid var(--border); }
+        .section-box h3 { font-size: 0.95rem; margin-bottom: 1rem; color: #0f172a; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); padding-bottom: 0.25rem; }
+        
+        .theme-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-bottom: 1rem; }
+        .theme-btn { padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.25rem; background: white; cursor: pointer; font-size: 0.8rem; font-weight: 600; text-align: center; }
+        .theme-btn.active { border-color: #2563eb; background: #eff6ff; color: #2563eb; }
+
+        .dynamic-item { background: #fff; border: 1px solid var(--border); padding: 0.75rem; border-radius: 0.25rem; margin-bottom: 0.75rem; }
+        .form-group { margin-bottom: 0.75rem; }
+        .form-group label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem; color: #64748b; }
+        .form-group input, .form-group textarea { width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.25rem; font-size: 0.9rem; color: #1e293b; }
+        .form-group textarea { resize: vertical; height: 100px; }
+        .letter-body-textarea { height: 280px !important; }
+
+        /* Printable Document Canvas Architecture */
+        .canvas-container { padding-top: 10px; transform: scale(0.72); transform-origin: top center; }
+        .resume-paper { width: 210mm; min-height: 297mm; background: white; padding: 20mm; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.2); font-family: var(--theme-font); color: #334155; display: none; }
+        .resume-paper.active-canvas { display: block; }
+        
+        /* Resume Styles */
+        .resume-name { font-size: 26pt; font-weight: 800; color: var(--theme-primary); line-height: 1.1; text-transform: uppercase; }
+        .resume-contact { font-size: 9.5pt; color: #64748b; margin-top: 5pt; margin-bottom: 20pt; border-bottom: 2pt var(--theme-border-style) var(--theme-primary); padding-bottom: 6pt; }
+        .resume-section-title { font-size: 11pt; font-weight: 700; color: var(--theme-primary); text-transform: uppercase; margin-top: 18pt; margin-bottom: 8pt; letter-spacing: 0.05em; border-bottom: 0.5pt solid #cbd5e1; padding-bottom: 2pt; }
+        
+        .entry-block { margin-bottom: 12pt; }
+        .entry-header { display: flex; justify-content: space-between; font-weight: 700; font-size: 10.5pt; color: #1e293b; }
+        .entry-sub { font-style: italic; font-size: 9.5pt; color: var(--theme-accent); margin-bottom: 3pt; font-weight: 500; }
+        .entry-desc { font-size: 10pt; white-space: pre-line; color: #334155; line-height: 1.4; }
+
+        /* Letter Styles */
+        .letter-header { font-size: 10.5pt; line-height: 1.5; margin-bottom: 15pt; color: #1e293b; }
+        .letter-recipient { font-size: 10.5pt; line-height: 1.5; margin-bottom: 15pt; color: #1e293b; }
+        .letter-subject { font-size: 11pt; font-weight: 700; color: var(--theme-primary); margin-bottom: 15pt; text-transform: uppercase; border-bottom: 1px solid #cbd5e1; padding-bottom: 4pt; }
+        .letter-salutation { font-size: 10.5pt; margin-bottom: 12pt; font-weight: 600; }
+        .letter-text { font-size: 11pt; white-space: pre-line; color: #334155; line-height: 1.6; text-align: justify; margin-bottom: 20pt; }
+        .letter-closing { font-size: 10.5pt; line-height: 1.5; color: #1e293b; }
+
+        /* Responsive Breakpoint Layout Adaptations */
+        .mobile-view-toggle { display: none; position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 999; background: #0f172a; color: white; border-radius: 50px; padding: 0.75rem 1.5rem; box-shadow: 0 4px 14px rgba(0,0,0,0.2); font-weight: bold; cursor: pointer; }
+        #raw-file-handler { display: none; }
+
+        @media (max-width: 1024px) {
+            body { flex-direction: column; }
+            .editor-panel { width: 100%; height: 100vh; }
+            .preview-panel { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; z-index: 500; }
+            .preview-panel.active-mobile { display: flex; }
+            .mobile-view-toggle { display: block; }
+            .canvas-container { transform: scale(0.45); transform-origin: top center; }
+        }
+
+        @media print {
+            body * { visibility: hidden; }
+            .preview-panel, .preview-panel * { visibility: visible; }
+            .preview-panel { position: absolute; left: 0; top: 0; width: 100%; padding: 0; overflow: visible; display: flex !important; }
+            .canvas-container { transform: none; }
+            .resume-paper { transform: none; box-shadow: none; padding: 0; margin: 0; width: 100%; display: none; }
+            .resume-paper.active-canvas { display: block; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Floating Mobile Panel Toggle Switch -->
+    <div class="mobile-view-toggle" onclick="toggleMobilePreview()" id="toggle-btn">View Preview</div>
+
+    <!-- Hidden Input stream for custom JSON uploads -->
+    <input type="file" id="raw-file-handler" accept=".json" onchange="importDataBackup(event)">
+
+    <!-- Editor Configuration Form Panel -->
+    <div class="editor-panel">
+        <div class="header">
+            <div>
+                <h1>Career Suite v5.0</h1>
+                <span class="save-status" id="save-indicator"></span>
+            </div>
+            <div class="action-cluster">
+                <button class="btn btn-secondary" onclick="exportDataBackup()" aria-label="Export backup as JSON">Backup JSON</button>
+                <button class="btn btn-secondary" onclick="document.getElementById('raw-file-handler').click()" aria-label="Load backup from JSON file">Load Backup</button>
+                <button class="btn btn-download" onclick="exportEnginePDF()" aria-label="Export current document as PDF">Export PDF</button>
+            </div>
+        </div>
+
+        <!-- Mode Selection System -->
+        <div class="mode-container">
+            <div id="mode-tab-resume" class="mode-btn active" onclick="switchDocumentMode('resume')" role="tab" aria-selected="true">Edit Resume</div>
+            <div id="mode-tab-letter" class="mode-btn" onclick="switchDocumentMode('letter')" role="tab" aria-selected="false">Edit Application Letter</div>
+        </div>
+        
+        <div class="form-container">
+            
+            <!-- GLOBAL DESIGN THEME BOX -->
+            <div class="section-box">
+                <h3>Select Design Scheme</h3>
+                <div class="theme-selector" role="group" aria-label="Theme selection">
+                    <div id="btn-theme-corporate" class="theme-btn active" onclick="switchTheme('corporate')" role="radio" aria-checked="true">Corporate</div>
+                    <div id="btn-theme-minimalist" class="theme-btn" onclick="switchTheme('minimalist')" role="radio" aria-checked="false">Minimal</div>
+                    <div id="btn-theme-emerald" class="theme-btn" onclick="switchTheme('emerald')" role="radio" aria-checked="false">Emerald</div>
+                </div>
+            </div>
+
+            <!-- RESUME WORKSPACE EDITOR -->
+            <div id="editor-section-resume" class="view-section active" role="tabpanel">
+                <div class="section-box">
+                    <h3>Contact Identification</h3>
+                    <div class="form-group">
+                        <label for="in-name">Full Name</label>
+                        <input type="text" id="in-name" oninput="updateStaticField('name', this.value)" aria-label="Enter your full name">
+                    </div>
+                    <div class="form-group">
+                        <label for="in-meta">Contact Details</label>
+                        <input type="text" id="in-meta" oninput="updateStaticField('meta', this.value)" aria-label="Enter contact information">
+                    </div>
+                </div>
+
+                <div class="section-box">
+                    <h3>Professional Experience</h3>
+                    <div id="experience-inputs" role="region" aria-label="Experience entries"></div>
+                    <button class="btn btn-add" onclick="addNode('exp')" aria-label="Add new experience entry">+ Add Experience Node</button>
+                </div>
+
+                <div class="section-box">
+                    <h3>Education & Credentials</h3>
+                    <div id="education-inputs" role="region" aria-label="Education entries"></div>
+                    <button class="btn btn-add" onclick="addNode('edu')" aria-label="Add new education entry">+ Add Academic Node</button>
+                </div>
+            </div>
+
+            <!-- APPLICATION LETTER WORKSPACE EDITOR -->
+            <div id="editor-section-letter" class="view-section" role="tabpanel">
+                <div class="section-box">
+                    <h3>Letter Headers & Metadata</h3>
+                    <div class="form-group">
+                        <label for="in-let-date">Application Date</label>
+                        <input type="text" id="in-let-date" oninput="updateLetterField('date', this.value)" aria-label="Enter application date">
+                    </div>
+                    <div class="form-group">
+                        <label for="in-let-sender">Applicant Address / Contact Block</label>
+                        <textarea id="in-let-sender" oninput="updateLetterField('sender', this.value)" aria-label="Enter your contact address"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="in-let-recipient">Recipient Address / Company Block</label>
+                        <textarea id="in-let-recipient" oninput="updateLetterField('recipient', this.value)" aria-label="Enter recipient address"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="in-let-subject">Subject Line</label>
+                        <input type="text" id="in-let-subject" oninput="updateLetterField('subject', this.value)" aria-label="Enter letter subject">
+                    </div>
+                </div>
+                <div class="section-box">
+                    <h3>Letter Core Body Text</h3>
+                    <div class="form-group">
+                        <label for="in-let-body">Main Body Copy</label>
+                        <textarea id="in-let-body" class="letter-body-textarea" oninput="updateLetterField('body', this.value)" aria-label="Enter letter body text"></textarea>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Live Rendering Preview Canvas Panel -->
+    <div class="preview-panel" id="preview-viewport">
+        <div class="canvas-container">
+            
+            <!-- CANVAS ONE: THE RESUME PROFILE -->
+            <div class="resume-paper active-canvas" id="canvas-resume">
+                <div class="resume-name" id="out-name"></div>
+                <div class="resume-contact" id="out-meta"></div>
+                
+                <div class="resume-section-title">Professional History</div>
+                <div id="out-experience"></div>
+                
+                <div class="resume-section-title">Education & Credentials</div>
+                <div id="out-education"></div>
+            </div>
+
+            <!-- CANVAS TWO: THE JOB APPLICATION LETTER -->
+            <div class="resume-paper" id="canvas-letter">
+                <div class="letter-header" id="out-let-date"></div>
+                <div class="letter-header" id="out-let-sender" style="white-space: pre-line; margin-bottom: 20px;"></div>
+                <div class="letter-recipient" id="out-let-recipient" style="white-space: pre-line;"></div>
+                <div class="letter-subject" id="out-let-subject"></div>
+                <div class="letter-salutation">Respected Sir/Madam,</div>
+                <div class="letter-text" id="out-let-body"></div>
+                <div class="letter-closing">
+                    Yours faithfully,<br><br>
+                    <strong>Aditya Bhola Bind</strong>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Pre-configured Personal State Profile
+        const defaultState = {
+            activeDocumentMode: 'resume',
+            activeTheme: 'corporate',
+            name: 'Aditya Bhola Bind',
+            meta: 'aditya.bind@email.com | +91 98765 43210 | Bhiwandi, Maharashtra, India',
+            exp: [{ role: "Technical Operations Management", company: "Operational Workflow Systems", timeline: "2025 - Present", details: "• Managed data compilation frameworks accurately and efficiently.\n• Coordinated structured organizational projects to meet rigorous operational timelines." }],
+            edu: [{ degree: "Bachelor of Science (B.Sc.)", school: "Mandi Bharat Gada Degree College of Commerce", timeline: "2025 - 2028", details: "Developing core methodologies in data structure, logic analysis, and formal presentation modeling." }],
+            letter: {
+                date: "May 27, 2026",
+                sender: "Aditya Bhola Bind\nBhiwandi, Maharashtra, India\nPhone: +91 98765 43210",
+                recipient: "The Hiring Manager / Managing Director\n[Target Company Name]\n[Company Location Address]",
+                subject: "Application for the post of Assistant Manager",
+                body: "I am writing to formally express my strong interest in the Assistant Manager position at your esteemed organization. As a dedicated Bachelor of Science student at Mandi Bharat Gada Degree College of Commerce, I have developed a robust analytical mindset, precise attention to detail, and excellent organizational skills that align perfectly with the requirements of this role.\n\nThrough my academic coursework, I have mastered structured data management, methodical problem-solving, and professional communication workflows. I possess strong interpersonal and coordination skills, enabling me to delegate tasks effectively, maintain accurate operational records, and collaborate seamlessly across teams to meet strict deadlines. I am highly adaptable, quick to learn proprietary systems, and fully capable of handling administrative responsibilities with high efficiency.\n\nI am eager to bring my strong work ethic, technical aptitude, and structured management approach to your team, contributing to the smooth day-to-day operations of your organization.\n\nThank you for your time and consideration. My resume is attached herewith for your review. I look forward to the opportunity of discussing how my skills can add value to your company in a personal interview."
+            }
+        };
+
+        const themes = {
+            corporate: { primary: '#1e3a8a', accent: '#2563eb', font: 'system-ui, sans-serif', border: 'solid' },
+            minimalist: { primary: '#1e293b', accent: '#475569', font: '"Georgia", serif', border: 'double' },
+            emerald: { primary: '#064e3b', accent: '#059669', font: '"Segoe UI", sans-serif', border: 'solid' }
+        };
+
+        let state = JSON.parse(localStorage.getItem('career_engine_v5_state')) || defaultState;
+        let saveTimeout;
+
+        function showSaveStatus(message, type) {
+            const indicator = document.getElementById('save-indicator');
+            indicator.textContent = message;
+            indicator.className = `save-status ${type}`;
+        }
+
+        function saveState() {
+            clearTimeout(saveTimeout);
+            showSaveStatus('Saving...', 'saving');
+            
+            saveTimeout = setTimeout(() => {
+                try {
+                    localStorage.setItem('career_engine_v5_state', JSON.stringify(state));
+                    showSaveStatus('Saved ✓', 'saved');
+                    setTimeout(() => {
+                        document.getElementById('save-indicator').textContent = '';
+                    }, 2000);
+                } catch (err) {
+                    showSaveStatus('Save failed', 'saving');
+                    console.error('Storage error:', err);
+                }
+            }, 500);
+        }
+
+        function validateInput(value, type = 'text') {
+            // Basic input validation
+            if (type === 'text' && typeof value !== 'string') return '';
+            if (typeof value === 'string') {
+                // Escape HTML entities to prevent XSS
+                return value.replace(/[<>]/g, match => {
+                    return match === '<' ? '&lt;' : '&gt;';
+                });
+            }
+            return value;
+        }
+
+        function switchDocumentMode(mode) {
+            if (!['resume', 'letter'].includes(mode)) return;
+            state.activeDocumentMode = mode;
+            saveState();
+            
+            // Adjust Workspace Input Tabs
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.remove('active');
+                btn.setAttribute('aria-selected', 'false');
+            });
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+            document.getElementById(`mode-tab-${mode}`).classList.add('active');
+            document.getElementById(`mode-tab-${mode}`).setAttribute('aria-selected', 'true');
+            document.getElementById(`editor-section-${mode}`).classList.add('active');
+
+            // Adjust Visual Layout Viewport Canvas
+            document.querySelectorAll('.resume-paper').forEach(canvas => canvas.classList.remove('active-canvas'));
+            document.getElementById(`canvas-${mode}`).classList.add('active-canvas');
+        }
+
+        function toggleMobilePreview() {
+            const preview = document.getElementById('preview-viewport');
+            const btn = document.getElementById('toggle-btn');
+            if(preview.classList.contains('active-mobile')) {
+                preview.classList.remove('active-mobile');
+                btn.innerText = "View Preview";
+                btn.style.background = "#0f172a";
+            } else {
+                preview.classList.add('active-mobile');
+                btn.innerText = "Back to Editor";
+                btn.style.background = "#2563eb";
+            }
+        }
+
+        function switchTheme(themeKey) {
+            if (!themes[themeKey]) return;
+            state.activeTheme = themeKey;
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                btn.classList.remove('active');
+                btn.setAttribute('aria-checked', 'false');
+            });
+            document.getElementById(`btn-theme-${themeKey}`).classList.add('active');
+            document.getElementById(`btn-theme-${themeKey}`).setAttribute('aria-checked', 'true');
+            
+            const root = document.documentElement;
+            root.style.setProperty('--theme-primary', themes[themeKey].primary);
+            root.style.setProperty('--theme-accent', themes[themeKey].accent);
+            root.style.setProperty('--theme-font', themes[themeKey].font);
+            root.style.setProperty('--theme-border-style', themes[themeKey].border);
+            saveState();
+        }
+
+        function updateStaticField(field, value) {
+            state[field] = validateInput(value);
+            saveState();
+            render();
+        }
+
+        function updateLetterField(field, value) {
+            state.letter[field] = validateInput(value);
+            saveState();
+            render();
+        }
+
+        function addNode(type) {
+            if(!['exp', 'edu'].includes(type)) return;
+            if(type === 'exp') state.exp.push({ role: "", company: "", timeline: "", details: "" });
+            if(type === 'edu') state.edu.push({ degree: "", school: "", timeline: "", details: "" });
+            saveState();
+            buildInputs();
+            render();
+        }
+
+        function removeNode(type, index) {
+            if(!['exp', 'edu'].includes(type)) return;
+            if(index >= 0 && index < state[type].length) {
+                state[type].splice(index, 1);
+                saveState();
+                buildInputs();
+                render();
+            }
+        }
+
+        function updateDynamicField(type, index, field, value) {
+            if(!['exp', 'edu'].includes(type)) return;
+            if(index >= 0 && index < state[type].length) {
+                state[type][index][field] = validateInput(value);
+                saveState();
+                render();
+            }
+        }
+
+        function buildInputs() {
+            // Populate Basic Resume Values
+            document.getElementById('in-name').value = state.name || '';
+            document.getElementById('in-meta').value = state.meta || '';
+
+            // Populate Application Letter Fields
+            document.getElementById('in-let-date').value = state.letter.date || '';
+            document.getElementById('in-let-sender').value = state.letter.sender || '';
+            document.getElementById('in-let-recipient').value = state.letter.recipient || '';
+            document.getElementById('in-let-subject').value = state.letter.subject || '';
+            document.getElementById('in-let-body').value = state.letter.body || '';
+
+            document.getElementById('experience-inputs').innerHTML = state.exp.map((item, i) => `
+                <div class="dynamic-item">
+                    <div class="form-group"><label>Job / Project Title</label><input type="text" value="${item.role || ''}" oninput="updateDynamicField('exp', ${i}, 'role', this.value)"></div>
+                    <div class="form-group"><label>Company / Organization</label><input type="text" value="${item.company || ''}" oninput="updateDynamicField('exp', ${i}, 'company', this.value)"></div>
+                    <div class="form-group"><label>Timeline</label><input type="text" value="${item.timeline || ''}" oninput="updateDynamicField('exp', ${i}, 'timeline', this.value)"></div>
+                    <div class="form-group"><label>Core Contributions</label><textarea oninput="updateDynamicField('exp', ${i}, 'details', this.value)">${item.details || ''}</textarea></div>
+                    <button class="btn btn-delete" onclick="removeNode('exp', ${i})">Delete Block</button>
+                </div>
+            `).join('');
+
+            document.getElementById('education-inputs').innerHTML = state.edu.map((item, i) => `
+                <div class="dynamic-item">
+                    <div class="form-group"><label>Degree / Qualification</label><input type="text" value="${item.degree || ''}" oninput="updateDynamicField('edu', ${i}, 'degree', this.value)"></div>
+                    <div class="form-group"><label>Institution Name</label><input type="text" value="${item.school || ''}" oninput="updateDynamicField('edu', ${i}, 'school', this.value)"></div>
+                    <div class="form-group"><label>Timeline</label><input type="text" value="${item.timeline || ''}" oninput="updateDynamicField('edu', ${i}, 'timeline', this.value)"></div>
+                    <div class="form-group"><label>Notable Achievements</label><input type="text" value="${item.details || ''}" oninput="updateDynamicField('edu', ${i}, 'details', this.value)"></div>
+                    <button class="btn btn-delete" onclick="removeNode('edu', ${i})">Delete Block</button>
+                </div>
+            `).join('');
+        }
+
+        function render() {
+            // Render Live Resume Panel - using textContent for security
+            document.getElementById('out-name').textContent = state.name || '';
+            document.getElementById('out-meta').textContent = state.meta || '';
+
+            document.getElementById('out-experience').innerHTML = state.exp.map(item => `
+                <div class="entry-block">
+                    <div class="entry-header"><div>${escapeHtml(item.role || 'Position Title')}</div><div>${escapeHtml(item.timeline || 'Dates')}</div></div>
+                    <div class="entry-sub">${escapeHtml(item.company || 'Company Name')}</div>
+                    <div class="entry-desc">${escapeHtml(item.details || '')}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('out-education').innerHTML = state.edu.map(item => `
+                <div class="entry-block">
+                    <div class="entry-header"><div>${escapeHtml(item.degree || 'Degree')}</div><div>${escapeHtml(item.timeline || 'Dates')}</div></div>
+                    <div class="entry-sub">${escapeHtml(item.school || 'Institution')}</div>
+                    <div class="entry-desc">${escapeHtml(item.details || '')}</div>
+                </div>
+            `).join('');
+
+            // Render Live Application Letter Panel
+            document.getElementById('out-let-date').textContent = state.letter.date || '';
+            document.getElementById('out-let-sender').textContent = state.letter.sender || '';
+            document.getElementById('out-let-recipient').textContent = state.letter.recipient || '';
+            document.getElementById('out-let-subject').textContent = "Subject: " + (state.letter.subject || '');
+            document.getElementById('out-let-body').textContent = state.letter.body || '';
+        }
+
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        // File I/O Management Engine
+        function exportDataBackup() {
+            const dataStringify = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+            const virtualAnchorNode = document.createElement('a');
+            virtualAnchorNode.setAttribute("href", dataStringify);
+            virtualAnchorNode.setAttribute("download", `career_suite_profile_backup.json`);
+            document.body.appendChild(virtualAnchorNode);
+            virtualAnchorNode.click();
+            virtualAnchorNode.remove();
+        }
+
+        function importDataBackup(event) {
+            const fileReader = new FileReader();
+            fileReader.onload = function(e) {
+                try {
+                    const parsedJson = JSON.parse(e.target.result);
+                    if(parsedJson.name && parsedJson.letter) {
+                        state = parsedJson;
+                        saveState();
+                        buildInputs();
+                        render();
+                        switchTheme(state.activeTheme || 'corporate');
+                        switchDocumentMode(state.activeDocumentMode || 'resume');
+                        alert('Backup loaded successfully!');
+                    } else {
+                        alert("Invalid backup configuration structure.");
+                    }
+                } catch (err) {
+                    alert("Error parsing raw file backup data stream.");
+                    console.error('Import error:', err);
+                }
+            };
+            if(event.target.files[0]) {
+                fileReader.readAsText(event.target.files[0]);
+            }
+        }
+
+        function exportEnginePDF() {
+            const element = document.querySelector('.resume-paper.active-canvas');
+            const modeName = state.activeDocumentMode;
+            const sanitizedName = state.name.replace(/\s+/g, '_').toLowerCase();
+            
+            const configurationOptions = {
+                margin:       0,
+                filename:     `${modeName}_${sanitizedName}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(configurationOptions).from(element).save();
+        }
+
+        // Initialize Suite Workspace
+        buildInputs();
+        render();
+        switchTheme(state.activeTheme);
+        switchDocumentMode(state.activeDocumentMode);
+    </script>
+</body>
+</html>
